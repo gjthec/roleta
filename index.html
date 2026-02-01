@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Roleta Neon Cartoon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+      body {
+        font-family: 'Poppins', sans-serif;
+        background-color: #0f172a;
+        color: white;
+        overflow-x: hidden;
+      }
+      .cartoon-font {
+        font-family: 'Luckiest Guy', cursive;
+        letter-spacing: 1px;
+      }
+      .cartoon-border {
+        border: 6px solid #1a1a1a;
+        box-shadow: 6px 6px 0px #000;
+      }
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 8px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-track {
+        background: #1e293b;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #475569;
+        border-radius: 4px;
+      }
+
+      @keyframes win-message-flow {
+        0% { opacity: 0; transform: scale(0.5) translateY(-50px); }
+        15% { opacity: 0.85; transform: scale(1) translateY(0); }
+        80% { opacity: 0.85; transform: scale(1) translateY(0); }
+        100% { opacity: 0; transform: scale(0.9) translateY(20px); }
+      }
+
+      .animate-win-message {
+        animation: win-message-flow 3s forwards ease-in-out;
+      }
+
+      .cartoon-glass-win {
+        background: rgba(46, 204, 113, 0.7);
+        backdrop-filter: blur(8px);
+      }
+      .cartoon-glass-loss {
+        background: rgba(231, 76, 60, 0.7);
+        backdrop-filter: blur(8px);
+      }
+      
+      .active-slice-pulse {
+        animation: pulse-glow 1s infinite alternate;
+      }
+      @keyframes pulse-glow {
+        from { filter: drop-shadow(0 0 8px currentColor); }
+        to { filter: drop-shadow(0 0 25px currentColor) brightness(1.2); }
+      }
+    </style>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@19.0.0",
+        "react-dom": "https://esm.sh/react-dom@19.0.0",
+        "react-dom/client": "https://esm.sh/react-dom@19.0.0/client",
+        "react-router-dom": "https://esm.sh/react-router-dom@6.22.3?external=react,react-dom",
+        "firebase/app": "https://esm.sh/firebase@10.8.0/app",
+        "firebase/auth": "https://esm.sh/firebase@10.8.0/auth",
+        "firebase/firestore": "https://esm.sh/firebase@10.8.0/firestore",
+        "@google/genai": "https://esm.sh/@google/genai@1.3.0"
+      }
+    }
+    </script>
+  <link rel="stylesheet" href="/index.css">
+</head>
+  <body>
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
