@@ -10,7 +10,7 @@ import { INITIAL_PRIZES, MIN_STEPS, MAX_STEPS, INITIAL_DELAY, MAX_DELAY } from '
 
 // Firebase Imports
 import { auth, db } from './lib/firebase';
-import { signInAnonymously, onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
 import { 
   doc, 
   setDoc, 
@@ -32,9 +32,9 @@ interface GlobalStats {
 const GamePage: React.FC<{
   user: any;
   balance: number;
-  onDeposit: (amount: number) => void;
-  isFirebaseError: boolean;
-}> = ({ user, balance, onDeposit, isFirebaseError }) => {
+  onUpdateBalance: (amount: number) => void;
+  onAddHistory: (record: BetHistory) => void;
+}> = ({ user, balance, onUpdateBalance, onAddHistory }) => {
   const [prizes] = useState<Prize[]>(INITIAL_PRIZES);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -69,8 +69,8 @@ const GamePage: React.FC<{
     setIsSpinning(true);
     setLastWin(null);
     
-    // Deduzir saldo localmente imediato para melhor UX
-    onDeposit(-betAmount);
+    // Deduzir saldo localmente imediato
+    onUpdateBalance(-betAmount);
 
     const totalSteps = Math.floor(Math.random() * (MAX_STEPS - MIN_STEPS)) + MIN_STEPS;
     let currentIdx = activeIndex;
@@ -92,52 +92,39 @@ const GamePage: React.FC<{
     if (isWinner) {
       payout = betAmount * (selectedColors.length === 1 ? 3 : 2);
       setLastWin({ amount: payout, type: 'win' });
-      onDeposit(payout);
+      onUpdateBalance(payout);
     } else {
       setLastWin({ amount: betAmount, type: 'loss' });
     }
 
-    // Gravar no Firebase (silencioso)
-    if (user) {
-      const record: BetHistory = {
-        id: Math.random().toString(36).substr(2, 9),
-        timestamp: Date.now(),
-        betAmount,
-        selectedColors: [...selectedColors],
-        winnerColor: winPrize.label,
-        payout,
-        result: isWinner ? 'win' : 'loss'
-      };
+    // Criar registro da aposta
+    const record: BetHistory = {
+      id: Math.random().toString(36).substr(2, 9),
+      timestamp: Date.now(),
+      betAmount,
+      selectedColors: [...selectedColors],
+      winnerColor: winPrize.label,
+      payout,
+      result: isWinner ? 'win' : 'loss'
+    };
 
-      try {
-        const userRef = doc(db, "users", user.uid);
-        updateDoc(userRef, {
-          history: arrayUnion(record),
-          lastSpinAt: serverTimestamp()
-        }).catch(() => {
-          setDoc(userRef, { history: [record] }, { merge: true });
-        });
+    onAddHistory(record);
 
-        const statsRef = doc(db, "system", "stats");
-        setDoc(statsRef, {
-          totalBets: increment(betAmount),
-          totalPayouts: increment(payout),
-          totalSpins: increment(1)
-        }, { merge: true });
-      } catch (err) {
-        console.warn("Firebase record failed, continuing offline...");
-      }
+    // Gravar no Firebase estatísticas globais (opcional/silencioso)
+    try {
+      const statsRef = doc(db, "system", "stats");
+      setDoc(statsRef, {
+        totalBets: increment(betAmount),
+        totalPayouts: increment(payout),
+        totalSpins: increment(1)
+      }, { merge: true });
+    } catch (err) {
+      // Ignora erro de firebase, o jogo continua local
     }
-  }, [isSpinning, user, prizes, balance, betAmount, selectedColors, activeIndex, onDeposit]);
+  }, [isSpinning, user, prizes, balance, betAmount, selectedColors, activeIndex, onUpdateBalance, onAddHistory]);
 
   return (
     <div className="h-screen flex flex-col bg-[#0f172a] relative overflow-hidden custom-scrollbar">
-      {isFirebaseError && (
-        <div className="bg-red-500 text-white text-[10px] font-black py-1 text-center animate-pulse z-[100] uppercase tracking-wider">
-          Modo Offline: Dados não sincronizados com a nuvem.
-        </div>
-      )}
-
       {lastWin && (
         <div className="fixed inset-0 z-[100] flex items-start md:items-center justify-center pointer-events-none px-6 pt-24 md:pt-0">
           <div className={`w-full max-w-[280px] md:max-w-sm p-6 md:p-10 rounded-[2rem] md:rounded-[3.5rem] text-center border-[6px] md:border-[8px] border-black shadow-[0_15px_40px_rgba(0,0,0,0.6)] animate-win-message ${
@@ -149,7 +136,7 @@ const GamePage: React.FC<{
               {lastWin.type === 'win' ? 'VITÓRIA!' : lastWin.type === 'loss' ? 'DERROTA!' : 'OPS!'}
             </h2>
             <div className="text-xl md:text-3xl font-black cartoon-font text-white drop-shadow-[2px_2px_0_#000] uppercase">
-              {lastWin.type === 'win' ? `+ R$${lastWin.amount?.toFixed(2)}` : lastWin.type === 'loss' ? `- R$${lastWin.amount?.toFixed(2)}` : 'ERRO'}
+              {lastWin.type === 'win' ? `+ R$${lastWin.amount?.toFixed(2)}` : lastWin.type === 'loss' ? `- R$${lastWin.amount?.toFixed(2)}` : (lastWin.type === 'insufficient' ? 'SALDO BAIXO' : 'ESCOLHA UMA COR')}
             </div>
           </div>
         </div>
@@ -160,7 +147,7 @@ const GamePage: React.FC<{
           <h1 className="text-lg md:text-3xl cartoon-font text-yellow-400 leading-none select-none">ROLETA NEON</h1>
           <div className="h-0.5 w-full bg-gradient-to-r from-yellow-400 to-transparent mt-1 opacity-50"></div>
         </div>
-        <UserMenu balance={balance} onDepositClick={() => setShowDeposit(true)} userName={user?.isAnonymous ? "Visitante" : "Jogador"} />
+        <UserMenu balance={balance} onDepositClick={() => setShowDeposit(true)} userName="Convidado" />
       </nav>
 
       <main className="flex-1 flex flex-col lg:flex-row items-center justify-start lg:justify-center gap-2 md:gap-8 lg:gap-12 relative z-10 px-4 pt-4 pb-6 overflow-y-auto lg:overflow-visible custom-scrollbar">
@@ -183,90 +170,80 @@ const GamePage: React.FC<{
         </div>
       </main>
 
-      {showDeposit && <DepositModal onClose={() => setShowDeposit(false)} onDeposit={onDeposit} />}
+      {showDeposit && <DepositModal onClose={() => setShowDeposit(false)} onDeposit={(amt) => onUpdateBalance(amt)} />}
     </div>
   );
 };
 
-const App: React.FC = () => {
-  const [user, setUser] = useState<any>(null);
-  const [balance, setBalance] = useState(1000.00); 
-  const [history, setHistory] = useState<BetHistory[]>([]);
-  const [globalStats, setGlobalStats] = useState<GlobalStats>({ totalBets: 0, totalPayouts: 0, totalSpins: 0 });
-  const [loading, setLoading] = useState(true);
-  const [isFirebaseError, setIsFirebaseError] = useState(false);
+const AdminRoute: React.FC<{ history: BetHistory[]; globalStats: GlobalStats }> = ({ history, globalStats }) => {
+  const [password, setPassword] = useState('');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  useEffect(() => {
-    // Safety Timeout: Força a renderização após 1.5s independente do status do Firebase
-    const safetyTimer = setTimeout(() => {
-      setLoading(false);
-    }, 1500);
-
-    const initialize = async () => {
-      try {
-        const unsubscribeAuth = onAuthStateChanged(auth, async (u) => {
-          if (u) {
-            setUser(u);
-            const userRef = doc(db, "users", u.uid);
-            
-            onSnapshot(userRef, (docSnap) => {
-              if (docSnap.exists()) {
-                const data = docSnap.data();
-                setBalance(data.balance ?? 1000.00);
-                setHistory(data.history || []);
-              } else {
-                setDoc(userRef, { balance: 1000.00, history: [], createdAt: serverTimestamp() });
-              }
-              setLoading(false);
-              clearTimeout(safetyTimer);
-            }, (err) => {
-              setIsFirebaseError(true);
-              setLoading(false);
-            });
-          } else {
-            signInAnonymously(auth).catch(() => {
-              setIsFirebaseError(true);
-              setLoading(false);
-            });
-          }
-        });
-
-        const statsRef = doc(db, "system", "stats");
-        onSnapshot(statsRef, (docSnap) => {
-          if (docSnap.exists()) setGlobalStats(docSnap.data() as GlobalStats);
-        }, () => {});
-
-        return () => unsubscribeAuth();
-      } catch (e) {
-        setIsFirebaseError(true);
-        setLoading(false);
-      }
-    };
-
-    initialize();
-    return () => clearTimeout(safetyTimer);
-  }, []);
-
-  const handleBalanceUpdate = async (amount: number) => {
-    setBalance(prev => prev + amount); 
-    if (!user || isFirebaseError) return;
-    
-    try { 
-      const userRef = doc(db, "users", user.uid);
-      await updateDoc(userRef, { balance: increment(amount) }); 
-    } catch (e) {
-      console.warn("Sync failed");
-    }
-  };
-
-  if (loading) {
+  if (!isAuthenticated) {
     return (
-      <div className="h-screen bg-[#0f172a] flex flex-col items-center justify-center">
-        <div className="w-16 h-16 border-[6px] border-yellow-400 border-t-transparent rounded-full animate-spin mb-6"></div>
-        <p className="cartoon-font text-yellow-400 text-2xl animate-pulse tracking-widest uppercase">Carregando Jogo...</p>
+      <div className="h-screen bg-slate-950 flex flex-col items-center justify-center p-6">
+        <div className="w-full max-w-md bg-slate-900 border-4 border-indigo-500 p-8 rounded-[2rem] cartoon-border text-center">
+          <h2 className="cartoon-font text-3xl text-indigo-400 mb-6 uppercase">Acesso Restrito</h2>
+          <input 
+            type="password" 
+            placeholder="Senha Admin" 
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full bg-slate-800 border-2 border-slate-700 p-4 rounded-xl text-white cartoon-font mb-4 text-center focus:border-indigo-500 outline-none"
+          />
+          <button 
+            onClick={() => password === 'admin123' ? setIsAuthenticated(true) : alert('Senha incorreta!')}
+            className="w-full py-4 bg-indigo-600 rounded-xl cartoon-font text-white text-xl shadow-[0_4px_0_#312e81] active:translate-y-1 active:shadow-none"
+          >
+            ENTRAR
+          </button>
+        </div>
       </div>
     );
   }
+
+  return <AdminPanel history={history} globalStats={globalStats} />;
+};
+
+const App: React.FC = () => {
+  const [balance, setBalance] = useState(() => {
+    const saved = localStorage.getItem('player_balance');
+    return saved ? parseFloat(saved) : 1000.00;
+  });
+  const [history, setHistory] = useState<BetHistory[]>(() => {
+    const saved = localStorage.getItem('player_history');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [globalStats, setGlobalStats] = useState<GlobalStats>({ totalBets: 0, totalPayouts: 0, totalSpins: 0 });
+  const [user, setUser] = useState<any>(null);
+
+  useEffect(() => {
+    localStorage.setItem('player_balance', balance.toString());
+  }, [balance]);
+
+  useEffect(() => {
+    localStorage.setItem('player_history', JSON.stringify(history));
+  }, [history]);
+
+  useEffect(() => {
+    // Sincroniza estatísticas globais se o Firebase estiver disponível
+    const statsRef = doc(db, "system", "stats");
+    const unsubscribe = onSnapshot(statsRef, (docSnap) => {
+      if (docSnap.exists()) setGlobalStats(docSnap.data() as GlobalStats);
+    }, (err) => console.warn("Firebase stats sync unavailable"));
+
+    onAuthStateChanged(auth, (u) => setUser(u));
+
+    return () => unsubscribe();
+  }, []);
+
+  const handleUpdateBalance = (amount: number) => {
+    setBalance(prev => prev + amount);
+  };
+
+  const handleAddHistory = (record: BetHistory) => {
+    setHistory(prev => [record, ...prev].slice(0, 50)); // Mantém últimas 50
+  };
 
   return (
     <BrowserRouter>
@@ -275,11 +252,11 @@ const App: React.FC = () => {
           <GamePage 
             user={user} 
             balance={balance} 
-            onDeposit={handleBalanceUpdate} 
-            isFirebaseError={isFirebaseError} 
+            onUpdateBalance={handleUpdateBalance}
+            onAddHistory={handleAddHistory}
           />
         } />
-        <Route path="/admin" element={<AdminPanel history={history} globalStats={globalStats} />} />
+        <Route path="/admin" element={<AdminRoute history={history} globalStats={globalStats} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

@@ -1,19 +1,20 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
-import { GoogleGenAI } from '@google/genai';
+// Import standard modular Firebase SDK functions
+import { initializeApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
 
+// Estas credenciais devem ser substituídas pelas do seu projeto no Firebase Console
+// Caso não tenha as chaves agora, o app tentará usar uma config placeholder (que falhará no envio real)
 const firebaseConfig = {
-  apiKey: process.env.API_KEY,
-  authDomain: "roleta-neon-cartoon.firebaseapp.com",
-  projectId: "roleta-neon-cartoon",
-  storageBucket: "roleta-neon-cartoon.appspot.com",
-  messagingSenderId: "123456789",
-  appId: "1:123456789:web:abcdef"
+  apiKey: "AIzaSyCID7AGwR-tfNsiJIBd0nPfBGE5adLAbwY",
+  authDomain: "train-api-49052.firebaseapp.com",
+  projectId: "train-api-49052",
+  storageBucket: "train-api-49052.firebasestorage.app",
+  messagingSenderId: "1056584302761",
+  appId: "1:1056584302761:web:659d6c4a3692ded2c4a9b8",
+  measurementId: "G-DT7ZYWWZ8E",
 };
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-
-export const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
